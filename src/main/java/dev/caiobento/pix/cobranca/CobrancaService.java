@@ -52,6 +52,12 @@ public class CobrancaService {
 	 */
 	@Transactional
 	public ResultadoDevolucao devolver(String txid, String idDevolucao, BigDecimal valor, String motivo) {
+		// Trava a cobrança antes de tudo: devoluções simultâneas da mesma cobrança passam em fila e
+		// nunca somam mais que o valor pago. A trava otimista (@Version) não basta aqui, porque
+		// incluir uma Devolucao não muda a versão da Cobranca.
+		Cobranca cobranca = cobrancas.findByTxidParaAtualizar(txid)
+			.orElseThrow(() -> new CobrancaNaoEncontradaException(txid));
+
 		var existente = devolucoes.findById(idDevolucao);
 		if (existente.isPresent()) {
 			Devolucao devolucao = existente.get();
@@ -63,10 +69,10 @@ public class CobrancaService {
 			return new ResultadoDevolucao(DevolucaoResposta.de(devolucao), false);
 		}
 
-		Cobranca cobranca = carregar(txid);
 		Devolucao devolucao = cobranca.registrarDevolucao(idDevolucao, valor, motivo, relogio.instant());
-		psp.solicitarDevolucao(cobranca.getEndToEndId(), idDevolucao, valor);
+		// Grava antes de chamar o PSP: se o banco recusar, o PSP não chega a receber o pedido.
 		cobrancas.saveAndFlush(cobranca);
+		psp.solicitarDevolucao(cobranca.getEndToEndId(), idDevolucao, valor);
 		return new ResultadoDevolucao(DevolucaoResposta.de(devolucao), true);
 	}
 
