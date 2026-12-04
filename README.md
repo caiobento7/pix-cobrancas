@@ -90,11 +90,11 @@ Erros seguem o padrão Problem Details (RFC 9457) e dizem qual campo está errad
 ./mvnw verify
 ```
 
-41 testes com JUnit 5:
+46 testes com JUnit 5:
 
 - **Regras da cobrança**, sem Spring: pagamento, valor divergente, Pix repetido, expiração e devoluções parciais.
 - **API de ponta a ponta** com MockMvc, banco e migrações do Flyway: criação, validação, webhook, lote com vários Pix, token, devoluções e conciliação.
-- **Concorrência**: 8 webhooks simultâneos do mesmo Pix resultam em 1 `APLICADO` e 7 `DUPLICADO`.
+- **Concorrência**: 8 webhooks simultâneos do mesmo Pix resultam em 1 `APLICADO` e 7 `DUPLICADO`; duas devoluções simultâneas que juntas passam do valor pago resultam em uma aceita e outra recusada (a cobrança é travada com `SELECT ... FOR UPDATE` durante a devolução).
 
 O tempo é controlado por um `Clock` injetado, então o teste de expiração "adianta o relógio" em vez de esperar.
 
